@@ -1,0 +1,482 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isSpaceMember(spaceId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/spaces/$(spaceId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberIds;
+    }
+
+    function isSpaceMemberAfter(spaceId) {
+      return isSignedIn() &&
+        existsAfter(/databases/$(database)/documents/spaces/$(spaceId)) &&
+        request.auth.uid in getAfter(/databases/$(database)/documents/spaces/$(spaceId)).data.memberIds;
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'handle', 'avatarColor', 'myInviteCode', 'soundEnabled', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'handle', 'avatarUrl', 'avatarColor', 'activeSpaceId', 'myInviteCode', 'soundEnabled', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 36 && data.handle.matches('^[a-zA-Z0-9_.]+$') &&
+        (!data.keys().hasAny(['avatarUrl']) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+        data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 32 &&
+        (!data.keys().hasAny(['activeSpaceId']) || (data.activeSpaceId is string && data.activeSpaceId.size() <= 128)) &&
+        data.myInviteCode is string && data.myInviteCode.size() >= 4 && data.myInviteCode.size() <= 16 && data.myInviteCode.matches('^[A-Z0-9\\-]+$') &&
+        data.soundEnabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInviteCode(data) {
+      return data.keys().hasAll(['code', 'spaceId', 'ownerId', 'ownerName', 'relationshipType', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'spaceId', 'ownerId', 'ownerName', 'relationshipType', 'createdAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 16 && data.code.matches('^[A-Z0-9\\-]+$') &&
+        isValidId(data.spaceId) &&
+        isValidId(data.ownerId) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
+        data.relationshipType in ['pareja', 'amigos'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSpace(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'relationshipType', 'mode', 'inviteCode', 'memberIds', 'streakDays', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'ownerId', 'relationshipType', 'mode', 'inviteCode', 'memberIds', 'streakDays', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        isValidId(data.ownerId) &&
+        data.relationshipType in ['pareja', 'amigos'] &&
+        data.mode in ['juntos', 'distancia'] &&
+        data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 16 && data.inviteCode.matches('^[A-Z0-9\\-]+$') &&
+        data.memberIds is list && data.memberIds.size() >= 1 && data.memberIds.size() <= 6 && data.memberIds[0] is string &&
+        data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSpaceMember(data) {
+      return data.keys().hasAll(['uid', 'spaceId', 'displayName', 'handle', 'avatarColor', 'statsMemories', 'statsChallenges', 'statsGamesWon', 'joinedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'spaceId', 'displayName', 'handle', 'avatarUrl', 'avatarColor', 'currentMood', 'currentMoodNote', 'statsMemories', 'statsChallenges', 'statsGamesWon', 'joinedAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidId(data.spaceId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 36 && data.handle.matches('^[a-zA-Z0-9_.]+$') &&
+        (!data.keys().hasAny(['avatarUrl']) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+        data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 32 &&
+        (!data.keys().hasAny(['currentMood']) || (data.currentMood is string && data.currentMood.size() <= 32)) &&
+        (!data.keys().hasAny(['currentMoodNote']) || (data.currentMoodNote is string && data.currentMoodNote.size() <= 160)) &&
+        data.statsMemories is number && data.statsMemories >= 0 &&
+        data.statsChallenges is number && data.statsChallenges >= 0 &&
+        data.statsGamesWon is number && data.statsGamesWon >= 0 &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['spaceId', 'senderId', 'senderName', 'type', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['spaceId', 'senderId', 'senderName', 'type', 'text', 'metaTitle', 'metaRefId', 'createdAt']) &&
+        isValidId(data.spaceId) &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+        data.type in ['text', 'game_invite', 'mood_pulse', 'challenge_share'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        (!data.keys().hasAny(['metaTitle']) || (data.metaTitle is string && data.metaTitle.size() <= 120)) &&
+        (!data.keys().hasAny(['metaRefId']) || (data.metaRefId is string && data.metaRefId.size() <= 128)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGameSession(data) {
+      return data.keys().hasAll(['spaceId', 'gameType', 'status', 'mode', 'createdBy', 'round', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['spaceId', 'gameType', 'status', 'mode', 'createdBy', 'currentTurnUid', 'board', 'xPlayerUid', 'oPlayerUid', 'winnerUid', 'promptText', 'promptCategory', 'optionA', 'optionB', 'secretIndex', 'player1Uid', 'player1Name', 'player1Answer', 'player2Uid', 'player2Name', 'player2Answer', 'scoreP1', 'scoreP2', 'round', 'createdAt', 'updatedAt']) &&
+        isValidId(data.spaceId) &&
+        data.gameType in ['tictactoe', 'truth_or_dare', 'questions', 'memory', 'most_likely', 'connect4', 'rps', 'would_you_rather', 'compatibility', 'never_have_i', 'finish_sentence', 'two_truths', 'futbolin', 'battleship', 'hangman', 'uno_lite', 'coop_bomb', 'coop_simon'] &&
+        data.status in ['active', 'finished'] &&
+        data.mode in ['juntos', 'distancia'] &&
+        isValidId(data.createdBy) &&
+        (!data.keys().hasAny(['currentTurnUid']) || (data.currentTurnUid is string && data.currentTurnUid.size() <= 128)) &&
+        (!data.keys().hasAny(['board']) || (data.board is list && data.board.size() >= 1 && data.board.size() <= 42 && data.board[0] is string)) &&
+        (!data.keys().hasAny(['xPlayerUid']) || (data.xPlayerUid is string && data.xPlayerUid.size() <= 128)) &&
+        (!data.keys().hasAny(['oPlayerUid']) || (data.oPlayerUid is string && data.oPlayerUid.size() <= 128)) &&
+        (!data.keys().hasAny(['winnerUid']) || (data.winnerUid is string && data.winnerUid.size() <= 128)) &&
+        (!data.keys().hasAny(['promptText']) || (data.promptText is string && data.promptText.size() <= 400)) &&
+        (!data.keys().hasAny(['promptCategory']) || (data.promptCategory is string && data.promptCategory.size() <= 40)) &&
+        (!data.keys().hasAny(['optionA']) || (data.optionA is string && data.optionA.size() <= 200)) &&
+        (!data.keys().hasAny(['optionB']) || (data.optionB is string && data.optionB.size() <= 200)) &&
+        (!data.keys().hasAny(['secretIndex']) || (data.secretIndex is number && data.secretIndex >= 0 && data.secretIndex <= 5)) &&
+        (!data.keys().hasAny(['player1Uid']) || (data.player1Uid is string && data.player1Uid.size() <= 128)) &&
+        (!data.keys().hasAny(['player1Name']) || (data.player1Name is string && data.player1Name.size() <= 60)) &&
+        (!data.keys().hasAny(['player1Answer']) || (data.player1Answer is string && data.player1Answer.size() <= 400)) &&
+        (!data.keys().hasAny(['player2Uid']) || (data.player2Uid is string && data.player2Uid.size() <= 128)) &&
+        (!data.keys().hasAny(['player2Name']) || (data.player2Name is string && data.player2Name.size() <= 60)) &&
+        (!data.keys().hasAny(['player2Answer']) || (data.player2Answer is string && data.player2Answer.size() <= 400)) &&
+        (!data.keys().hasAny(['scoreP1']) || (data.scoreP1 is number && data.scoreP1 >= 0)) &&
+        (!data.keys().hasAny(['scoreP2']) || (data.scoreP2 is number && data.scoreP2 >= 0)) &&
+        data.round is number && data.round >= 1 && data.round <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChallenge(data) {
+      return data.keys().hasAll(['spaceId', 'title', 'description', 'category', 'status', 'createdBy', 'points', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['spaceId', 'title', 'description', 'category', 'status', 'createdBy', 'completedBy', 'completionNote', 'points', 'createdAt', 'updatedAt']) &&
+        isValidId(data.spaceId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+        data.category in ['pareja', 'diarios', 'emocional', 'divertido'] &&
+        data.status in ['pending', 'completed'] &&
+        isValidId(data.createdBy) &&
+        (!data.keys().hasAny(['completedBy']) || (data.completedBy is string && data.completedBy.size() <= 128)) &&
+        (!data.keys().hasAny(['completionNote']) || (data.completionNote is string && data.completionNote.size() <= 400)) &&
+        data.points is number && data.points >= 5 && data.points <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemory(data) {
+      return data.keys().hasAll(['spaceId', 'title', 'memoryType', 'dateLabel', 'authorId', 'authorName', 'heartByUids', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['spaceId', 'title', 'description', 'memoryType', 'imageUrl', 'noteText', 'dateLabel', 'authorId', 'authorName', 'heartByUids', 'createdAt', 'updatedAt']) &&
+        isValidId(data.spaceId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 300)) &&
+        data.memoryType in ['foto', 'nota', 'video'] &&
+        (!data.keys().hasAny(['imageUrl']) || (data.imageUrl is string && data.imageUrl.size() <= 350000)) &&
+        (!data.keys().hasAny(['noteText']) || (data.noteText is string && data.noteText.size() <= 500)) &&
+        data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 40 &&
+        isValidId(data.authorId) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        data.heartByUids is list && data.heartByUids.size() <= 6 &&
+        (data.heartByUids.size() == 0 || data.heartByUids[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMoodEntry(data) {
+      return data.keys().hasAll(['spaceId', 'uid', 'userName', 'mood', 'energy', 'supportCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['spaceId', 'uid', 'userName', 'mood', 'energy', 'note', 'needTag', 'supportCount', 'createdAt', 'updatedAt']) &&
+        isValidId(data.spaceId) &&
+        isValidId(data.uid) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60 &&
+        data.mood in ['feliz', 'enamorado', 'tranquilo', 'emocionado', 'cansado', 'estresado', 'triste'] &&
+        data.energy is number && data.energy >= 1 && data.energy <= 5 &&
+        (!data.keys().hasAny(['note']) || (data.note is string && data.note.size() <= 300)) &&
+        (!data.keys().hasAny(['needTag']) || (data.needTag is string && data.needTag.size() <= 60)) &&
+        data.supportCount is number && data.supportCount >= 0 && data.supportCount <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['spaceId', 'actorUid', 'actorName', 'type', 'title', 'body', 'readByUids', 'createdAt']) &&
+        data.keys().hasOnly(['spaceId', 'actorUid', 'actorName', 'type', 'title', 'body', 'readByUids', 'createdAt']) &&
+        isValidId(data.spaceId) &&
+        isValidId(data.actorUid) &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 60 &&
+        data.type in ['message', 'challenge', 'game', 'memory', 'mood'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 240 &&
+        data.readByUids is list && data.readByUids.size() <= 6 &&
+        (data.readByUids.size() == 0 || data.readByUids[0] is string) &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserPrivate(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserPrivate(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().myInviteCode == existing().myInviteCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'avatarUrl', 'avatarColor', 'activeSpaceId', 'soundEnabled', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /inviteCodes/{code} {
+      allow get: if isSignedIn() && isValidId(code);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(code) &&
+        isValidInviteCode(incoming()) &&
+        incoming().code == code &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/spaces/$(incoming().spaceId));
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(code) && existing().ownerId == request.auth.uid;
+    }
+
+    match /spaces/{spaceId} {
+      allow get: if isSignedIn() && isValidId(spaceId) && (request.auth.uid in existing().memberIds);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberIds);
+      allow create: if isVerifiedUser() &&
+        isValidId(spaceId) &&
+        isValidSpace(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().memberIds.size() == 1 &&
+        incoming().memberIds[0] == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(spaceId) &&
+        isValidSpace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().inviteCode == existing().inviteCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            (request.auth.uid in existing().memberIds) &&
+            incoming().memberIds == existing().memberIds &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mode', 'relationshipType', 'streakDays', 'updatedAt'])
+          ) ||
+          (
+            !(request.auth.uid in existing().memberIds) &&
+            existing().memberIds.size() < 6 &&
+            incoming().memberIds.size() == existing().memberIds.size() + 1 &&
+            incoming().memberIds.hasAll(existing().memberIds) &&
+            (request.auth.uid in incoming().memberIds) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/spaces/$(spaceId)/members/$(request.auth.uid))
+          ) ||
+          (
+            (request.auth.uid in existing().memberIds) &&
+            request.auth.uid != existing().ownerId &&
+            !(request.auth.uid in incoming().memberIds) &&
+            existing().memberIds.hasAll(incoming().memberIds) &&
+            incoming().memberIds.size() == existing().memberIds.size() - 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(spaceId) && existing().ownerId == request.auth.uid;
+
+      match /members/{memberId} {
+        allow get: if isValidId(spaceId) && isValidId(memberId) && isSpaceMember(spaceId);
+        allow list: if isValidId(spaceId) && isSpaceMember(spaceId);
+        allow create: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(memberId) &&
+          memberId == request.auth.uid &&
+          isValidSpaceMember(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().spaceId == spaceId &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isSpaceMemberAfter(spaceId);
+        allow update: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(memberId) &&
+          memberId == request.auth.uid &&
+          isSpaceMember(spaceId) &&
+          isValidSpaceMember(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'avatarUrl', 'avatarColor', 'currentMood', 'currentMoodNote', 'statsMemories', 'statsChallenges', 'statsGamesWon', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(spaceId) && isValidId(memberId) && memberId == request.auth.uid && isSpaceMember(spaceId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(spaceId) && isValidId(messageId) && isSpaceMember(spaceId);
+        allow list: if isValidId(spaceId) && isSpaceMember(spaceId);
+        allow create: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(messageId) &&
+          isSpaceMemberAfter(spaceId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().spaceId == spaceId &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(messageId) &&
+          isSpaceMember(spaceId) &&
+          existing().senderId == request.auth.uid;
+      }
+
+      match /games/{gameId} {
+        allow get: if isValidId(spaceId) && isValidId(gameId) && isSpaceMember(spaceId);
+        allow list: if isValidId(spaceId) && isSpaceMember(spaceId);
+        allow create: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(gameId) &&
+          isSpaceMemberAfter(spaceId) &&
+          isValidGameSession(incoming()) &&
+          incoming().spaceId == spaceId &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(gameId) &&
+          isSpaceMember(spaceId) &&
+          existing().status != 'finished' &&
+          isValidGameSession(incoming()) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().gameType == existing().gameType &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'mode', 'currentTurnUid', 'board', 'xPlayerUid', 'oPlayerUid', 'winnerUid', 'promptText', 'promptCategory', 'optionA', 'optionB', 'secretIndex', 'player1Uid', 'player1Name', 'player1Answer', 'player2Uid', 'player2Name', 'player2Answer', 'scoreP1', 'scoreP2', 'round', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(spaceId) && isValidId(gameId) && isSpaceMember(spaceId) && existing().createdBy == request.auth.uid;
+      }
+
+      match /challenges/{challengeId} {
+        allow get: if isValidId(spaceId) && isValidId(challengeId) && isSpaceMember(spaceId);
+        allow list: if isValidId(spaceId) && isSpaceMember(spaceId);
+        allow create: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(challengeId) &&
+          isSpaceMemberAfter(spaceId) &&
+          isValidChallenge(incoming()) &&
+          incoming().spaceId == spaceId &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(challengeId) &&
+          isSpaceMember(spaceId) &&
+          existing().status != 'completed' &&
+          isValidChallenge(incoming()) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedBy', 'completionNote', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(spaceId) && isValidId(challengeId) && isSpaceMember(spaceId) && existing().createdBy == request.auth.uid;
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isValidId(spaceId) && isValidId(memoryId) && isSpaceMember(spaceId);
+        allow list: if isValidId(spaceId) && isSpaceMember(spaceId);
+        allow create: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(memoryId) &&
+          isSpaceMemberAfter(spaceId) &&
+          isValidMemory(incoming()) &&
+          incoming().spaceId == spaceId &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(memoryId) &&
+          isSpaceMember(spaceId) &&
+          isValidMemory(incoming()) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['heartByUids', 'updatedAt']) ||
+            (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'noteText', 'dateLabel', 'updatedAt']))
+          );
+        allow delete: if isVerifiedUser() && isValidId(spaceId) && isValidId(memoryId) && isSpaceMember(spaceId) && existing().authorId == request.auth.uid;
+      }
+
+      match /moods/{moodId} {
+        allow get: if isValidId(spaceId) && isValidId(moodId) && isSpaceMember(spaceId);
+        allow list: if isValidId(spaceId) && isSpaceMember(spaceId);
+        allow create: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(moodId) &&
+          isSpaceMemberAfter(spaceId) &&
+          isValidMoodEntry(incoming()) &&
+          incoming().spaceId == spaceId &&
+          incoming().uid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(moodId) &&
+          isSpaceMember(spaceId) &&
+          isValidMoodEntry(incoming()) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (incoming().supportCount == existing().supportCount + 1 && incoming().diff(existing()).affectedKeys().hasOnly(['supportCount', 'updatedAt'])) ||
+            (existing().uid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['mood', 'energy', 'note', 'needTag', 'updatedAt']))
+          );
+        allow delete: if isVerifiedUser() && isValidId(spaceId) && isValidId(moodId) && isSpaceMember(spaceId) && existing().uid == request.auth.uid;
+      }
+
+      match /notifications/{notifId} {
+        allow get: if isValidId(spaceId) && isValidId(notifId) && isSpaceMember(spaceId);
+        allow list: if isValidId(spaceId) && isSpaceMember(spaceId);
+        allow create: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(notifId) &&
+          isSpaceMemberAfter(spaceId) &&
+          isValidNotification(incoming()) &&
+          incoming().spaceId == spaceId &&
+          incoming().actorUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(notifId) &&
+          isSpaceMember(spaceId) &&
+          isValidNotification(incoming()) &&
+          incoming().spaceId == existing().spaceId &&
+          incoming().actorUid == existing().actorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['readByUids']);
+        allow delete: if isVerifiedUser() && isValidId(spaceId) && isValidId(notifId) && isSpaceMember(spaceId);
+      }
+    }
+  }
+}

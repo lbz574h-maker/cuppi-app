@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account profile containing PII isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 36, "pattern": "^[a-zA-Z0-9_.]+$" },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "avatarColor": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "activeSpaceId": { "type": "string", "maxLength": 128 },
+        "myInviteCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "soundEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "handle", "avatarColor", "myInviteCode", "soundEnabled", "createdAt", "updatedAt"]
+    },
+    "InviteCode": {
+      "title": "InviteCode",
+      "description": "Shareable invite code mapping directly to a Cuppi space without exposing user lists.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "spaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "relationshipType": { "type": "string", "enum": ["pareja", "amigos"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "spaceId", "ownerId", "ownerName", "relationshipType", "createdAt"]
+    },
+    "Space": {
+      "title": "Space",
+      "description": "Shared interactive space for a couple or close friend group (up to 6 members).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "relationshipType": { "type": "string", "enum": ["pareja", "amigos"] },
+        "mode": { "type": "string", "enum": ["juntos", "distancia"] },
+        "inviteCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "memberIds": { "type": "array", "description": "Bounded list of up to 6 member UIDs" },
+        "streakDays": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerId", "relationshipType", "mode", "inviteCode", "memberIds", "streakDays", "createdAt", "updatedAt"]
+    },
+    "SpaceMember": {
+      "title": "SpaceMember",
+      "description": "Member presence, mood status, and activity counters within a Cuppi space.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "spaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 36, "pattern": "^[a-zA-Z0-9_.]+$" },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "avatarColor": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "currentMood": { "type": "string", "maxLength": 32 },
+        "currentMoodNote": { "type": "string", "maxLength": 160 },
+        "statsMemories": { "type": "number" },
+        "statsChallenges": { "type": "number" },
+        "statsGamesWon": { "type": "number" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "spaceId", "displayName", "handle", "avatarColor", "statsMemories", "statsChallenges", "statsGamesWon", "joinedAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time chat message or interactive card inside a Cuppi space.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "type": { "type": "string", "enum": ["text", "game_invite", "mood_pulse", "challenge_share"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "metaTitle": { "type": "string", "maxLength": 120 },
+        "metaRefId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "senderId", "senderName", "type", "text", "createdAt"]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Live multiplayer or local-mode game session in a Cuppi space.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameType": { "type": "string", "enum": ["tictactoe", "truth_or_dare", "questions", "memory", "most_likely", "connect4", "rps", "would_you_rather", "compatibility", "never_have_i", "finish_sentence", "two_truths", "futbolin", "battleship", "hangman", "uno_lite", "coop_bomb", "coop_simon"] },
+        "status": { "type": "string", "enum": ["active", "finished"] },
+        "mode": { "type": "string", "enum": ["juntos", "distancia"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "currentTurnUid": { "type": "string", "maxLength": 128 },
+        "board": { "type": "array", "description": "Game board cells (9 for TicTacToe, 42 for Connect4, 3 for TwoTruths)" },
+        "xPlayerUid": { "type": "string", "maxLength": 128 },
+        "oPlayerUid": { "type": "string", "maxLength": 128 },
+        "winnerUid": { "type": "string", "maxLength": 128 },
+        "promptText": { "type": "string", "maxLength": 400 },
+        "promptCategory": { "type": "string", "maxLength": 40 },
+        "optionA": { "type": "string", "maxLength": 200 },
+        "optionB": { "type": "string", "maxLength": 200 },
+        "secretIndex": { "type": "number" },
+        "player1Uid": { "type": "string", "maxLength": 128 },
+        "player1Name": { "type": "string", "maxLength": 60 },
+        "player1Answer": { "type": "string", "maxLength": 400 },
+        "player2Uid": { "type": "string", "maxLength": 128 },
+        "player2Name": { "type": "string", "maxLength": 60 },
+        "player2Answer": { "type": "string", "maxLength": 400 },
+        "scoreP1": { "type": "number" },
+        "scoreP2": { "type": "number" },
+        "round": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "gameType", "status", "mode", "createdBy", "round", "createdAt", "updatedAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Couple or friendship daily/weekly challenge.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "category": { "type": "string", "enum": ["pareja", "diarios", "emocional", "divertido"] },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completedBy": { "type": "string", "maxLength": 128 },
+        "completionNote": { "type": "string", "maxLength": 400 },
+        "points": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "title", "description", "category", "status", "createdBy", "points", "createdAt", "updatedAt"]
+    },
+    "Memory": {
+      "title": "Memory",
+      "description": "Shared memory card (photo or special note) in a Cuppi space.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "memoryType": { "type": "string", "enum": ["foto", "nota", "video"] },
+        "imageUrl": { "type": "string", "maxLength": 350000 },
+        "noteText": { "type": "string", "maxLength": 500 },
+        "dateLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "heartByUids": { "type": "array", "description": "Bounded list of member UIDs who reacted with a heart" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "title", "memoryType", "dateLabel", "authorId", "authorName", "heartByUids", "createdAt", "updatedAt"]
+    },
+    "MoodEntry": {
+      "title": "MoodEntry",
+      "description": "Emotional check-in entry for Control Emocional shared with space members.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "mood": { "type": "string", "enum": ["feliz", "enamorado", "tranquilo", "emocionado", "cansado", "estresado", "triste"] },
+        "energy": { "type": "number" },
+        "note": { "type": "string", "maxLength": 300 },
+        "needTag": { "type": "string", "maxLength": 60 },
+        "supportCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "uid", "userName", "mood", "energy", "supportCount", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Activity notification within a Cuppi space.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "type": { "type": "string", "enum": ["message", "challenge", "game", "memory", "mood"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "readByUids": { "type": "array", "description": "Bounded list of UIDs who read this notification" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "actorUid", "actorName", "type", "title", "body", "readByUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user account settings and email, isolated strictly to owner."
+    },
+    "/inviteCodes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCode" },
+      "description": "Invite codes allowing single-doc lookup to join a Cuppi space."
+    },
+    "/spaces/{spaceId}": {
+      "schema": { "$ref": "#/entities/Space" },
+      "description": "Shared couple or friends space containing up to 6 members."
+    },
+    "/spaces/{spaceId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/SpaceMember" },
+      "description": "Member profiles, mood badges, and stats within a space."
+    },
+    "/spaces/{spaceId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time chat messages within a space."
+    },
+    "/spaces/{spaceId}/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Live interactive game sessions within a space."
+    },
+    "/spaces/{spaceId}/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/Challenge" },
+      "description": "Couple and friendship challenges within a space."
+    },
+    "/spaces/{spaceId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/Memory" },
+      "description": "Shared photo and note memories within a space."
+    },
+    "/spaces/{spaceId}/moods/{moodId}": {
+      "schema": { "$ref": "#/entities/MoodEntry" },
+      "description": "Emotional control check-ins within a space."
+    },
+    "/spaces/{spaceId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Space activity notifications."
+    }
+  }
+}

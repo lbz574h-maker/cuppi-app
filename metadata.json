@@ -1,0 +1,8 @@
+{
+  "name": "Cuppi — Tu lugar favorito",
+  "description": "Red social interactiva para parejas y amigos: chat en tiempo real, juegos en vivo, preguntas, retos diarios, álbum de recuerdos y control emocional.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

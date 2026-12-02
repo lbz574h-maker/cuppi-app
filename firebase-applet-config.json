@@ -1,12 +1,12 @@
 {
-  "projectId": "pure-ocean-mdrm3",
-  "appId": "1:853699823882:web:4a1bf3a04b540ce77252f3",
-  "apiKey": "AIzaSyAz7vsnY16-LOgwPZSqVGjFetxI9OMqFho",
-  "authDomain": "pure-ocean-mdrm3.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-abc458a2-9c86-435f-9ad4-04c2c3540f00",
-  "storageBucket": "pure-ocean-mdrm3.firebasestorage.app",
-  "messagingSenderId": "853699823882",
-  "measurementId": "",
-  "oAuthClientId": "853699823882-5bet24opbho32sud2q105nkhneojod29.apps.googleusercontent.com",
+  "projectId": "cuppi-social",
+  "appId": "1:503758302447:web:a705f0e3428b6c91607f1a",
+  "apiKey": "AIzaSyCcFOPFTFJcA2DJeL5lmvpunRceX1XrrRY",
+  "authDomain": "cuppi-social.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "cuppi-social.firebasestorage.app",
+  "messagingSenderId": "503758302447",
+  "measurementId": "G-NQQBQG0NX9",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }
